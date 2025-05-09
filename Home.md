@@ -1,6 +1,6 @@
 Welcome to the Nucleo_G071RB_GNSS_12_Click wiki!
 
-This project shows how to receive data from a NEO-M8N module in UART DMA Idle mode into a queue buffer. The NEO-M8N is connected to USART1 port and the VCP is connected to USART2. By default, whatever message is received from the NEO-M8N is relayed to the VCP. You can send a command to disable passing the NEO-M8N data through. the NEO-M8N will send a handfull of messages when running. For this project we will look for one specific message and extract the arguments needed.
+This project shows how to receive data from a NEO-M8N module in UART DMA Idle mode into a queue buffer. The NEO-M8N is connected to USART1 port and the VCP is connected to USART2. By default, whatever message is received from the NEO-M8N is relayed to the VCP. You can send a command to disable passing the NEO-M8N data through. The NEO-M8N will send a handful of messages when running. For this project we will look for one specific message `$GNRMC`and extract the arguments needed.
 
 ### Hardware
 * [ST NUCLEO-G071RB](https://amzn.to/435JS5L)

@@ -2,43 +2,44 @@
 
 Welcome to the Nucleo_G071RB_GNSS_12_Click wiki!
 
-This project shows how to receive data from a NEO-M8N module in UART interrupt mode into a ring buffer. The NEO-M8N is connected to UART1 port and the VCP is connected to LPUART1. Whatever message is received from the NEO-M8N is relayed to the VCP. You can send a command over VCP to have the GNSS data send data from UART1 to LPUART1 in **1 for 1 format**, or parsed into **human readable format**. The human readable format shows how you would extract the arguments from the GNSS string.
+This project shows how to receive data from a NEO-M8N module in UART DMA Idle mode into a queue buffer. The NEO-M8N is connected to USART1 port and the VCP is connected to USART2. By default, whatever message is received from the NEO-M8N is relayed to the VCP. You can send a command to disable passing the NEO-M8N data through. the NEO-M8N will send a handfull of messages when running. For this project we will look for one specific message and extract the arguments needed.
 
 ### Hardware
-* [ST NUCLEO-G431RB](https://amzn.to/3R5dlr4)
+* [ST NUCLEO-G071RB](https://amzn.to/435JS5L)
 * [Mikroe GNSS 12 Click](https://www.mikroe.com/gnss-12-click) with [External GPS antenna](https://amzn.to/3VmEoki)
 * [Arduino UNO click shield](https://www.mikroe.com/arduino-uno-click-shield)
 ### Software
 * [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html)
 * [Docklight](https://docklight.de/)
-### NUCLEO-G431RB and Arduino Click Shield
-* You can plug in the **Arduino Click shield** onto the **NUCLEO-G431RB**.
-* Connect the **GNSS 12 Click** to either socket of the **Arduino Click Shield**.
+### NUCLEO-G071RB and Arduino Click Shield
+* You can plug in the `Arduino Click shield` onto the `NUCLEO-G4071RB`.
+* Connect the `GNSS 12 Click` to either socket of the `Arduino Click Shield`.
 
 ### Start STM32CubeIDE program
 1. Start a new project by selecting **File>New>STM32 Project**.
-2. Select the **Board Selector** tab.
-3. In the **Commercial Part Number** text box, type in **G431RB**
-4. In the right hand side, select the row showing the STM32G431RB, then click the **Next** button.
+2. Select the `Board Selector` tab.
+3. In the `Commercial Part Number` text box, type in `G071RB`
+4. In the right hand side, select the row showing the STM32G071RB, then click the `Next` button.
 5. Type in a name for the new project and click finish.
-6. A pop-up window will ask if you'd like to **Initialize all peripherals with their default Mode?**, click **Yes**
+6. A pop-up window will ask if you'd like to `Initialize all peripherals with their default Mode?`, click `Yes`
 7. Under Connectivity...
- > 1. select **LPUART1**
-> 2. Under **Mode**, select **Asynchronous**
-> 3. Enable **NVIC**
+ > 1. select `USART2`
+> 2. Under `Mode`, select `Asynchronous`
+> 3. Enable `NVIC`
 
-![lphuart1](https://github.com/karlyamashita/Nucleo_G431RB_GNSS_12_Click/assets/344712/2c5d415f-8d91-4cc1-a557-01044012b520)
+![usart2](https://github.com/karlyamashita/Nucleo_G431RB_GNSS_12_Click/assets/344712/2c5d415f-8d91-4cc1-a557-01044012b520)
 
-8. Repeat the same 3 steps but for **USART1**
-9. Select **File>Save All**
-10. Select **Project>Generate Code**
+8. Repeat the same 3 steps but for `USART1`
+9. In Parameter Settings, change the baud rate to `9600 Bits/s` 
+10. Select **File>Save All**
+11. Select **Project>Generate Code**
 
 # Clone or download the zip file of this project.
 1. Copy the files shown here with red arrows to your project tree. 
 
 ![ProjectTree_GNSS](https://github.com/karlyamashita/Nucleo_G431RB_GNSS_12_Click/assets/344712/d04582ad-5123-4422-a5a7-c3dfdd3ed8cc)
 
-2. In **main.c** file, in the main function, type in **PollingInit();** and **PollingRoutine();** like so
+2. In `main.c` file, in the main function, type in `PollingInit();` and `PollingRoutine();` like so
 ```c
   /* USER CODE BEGIN WHILE */
   PollingInit();
@@ -51,18 +52,10 @@ This project shows how to receive data from a NEO-M8N module in UART interrupt m
   }
 ```
 
-3. In **stm32g4xx_it.c** file at **Private variables**, type in **extern TimerCallbackStruct timerCallback;**
-4. Farther down the file in void **SysTick_Handler(void)**, type in **TimerCallbackTick(&timerCallback);**
+3. In `stm32g0xx_it.c`,  in void `SysTick_Handler(void)`, type in `TimerCallbackTick(&timerCallback);`
 
 
 ```c
-/* Private variables ---------------------------------------------------------*/
-/* USER CODE BEGIN PV */
-extern TimerCallbackStruct timerCallback;
-/* USER CODE END PV */
-
-
-
 void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
@@ -74,12 +67,12 @@ void SysTick_Handler(void)
   /* USER CODE END SysTick_IRQn 1 */
 }
 ```
-5. In **main.h** file, add the following includes
+5. In `main.h` file, add the following includes and externs
 ```c
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include <stdint.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
@@ -89,27 +82,46 @@ void SysTick_Handler(void)
 #define Nop() asm(" NOP ")
 
 #include "RingBuffer.h"
-#include "UartCharBuffer.h"
-#include "UART_Handler_STM32.h"
-#include "NotifyUser.h"
-#include "TimerCallback.h"
+#include "UART_DMA_Idle_Circular_Drv_STM32.h"
+#include "CommandList_Drv.h"
+#include "CommandList_Handler.h"
+#include "ErrorStatus.h"
+#include "IRQ_Handler.h"
 #include "NMEA_Handler.h"
 #include "StringManip.h"
+#include "TimerCallback.h"
+
 #include "PollingRoutine.h"
+
+// HAL
+extern UART_HandleTypeDef huart1;
+extern UART_HandleTypeDef huart2;
+
+// project
+extern UART_DMA_Struct_t uart1_msg;
+extern UART_DMA_Struct_t uart2_msg;
+extern TimerCallbackStruct timerCallback;
+
+extern const Command_t help;
+extern const Command_t gnrmc;
+extern const Command_t pass;
+extern const Command_t version;
+extern const Command_t Command_List[];
+
 /* USER CODE END Includes */
 ```
 
 ### Build the project
-1. At this point you should be able to build the project, **Project>Build All** (Ctrl+B)
-2. Select Run>Run to program the NUCLEO-G431RB board. If successful, the LED on the NUCLEO-G431RB should be blinking once a second.
+1. At this point you should be able to build the project, `Project>Build All` (Ctrl+B)
+2. Select Run>Run to program the NUCLEO-G071RB board. If successful, the LED on the NUCLEO-G071RB should be blinking once a second.
 
 ### Start Docklight
 1. Select **Tools>Project Settings**
-2. Under Communication tab, select the COM port for the NUCLEO-G431RB. It should have a name like **STMicroelectronics STLink Virtual COM port**. The default COM port settings should match the image. Click **OK** to exit.
+2. Under Communication tab, select the COM port for the NUCLEO-G071RB. It should have a name like `STMicroelectronics STLink Virtual COM port`. The default COM port settings should match the image. Click `OK` to exit.
 
 ![docklight port selection](https://github.com/karlyamashita/Nucleo_G431RB_GNSS_12_Click/assets/344712/5f8787cf-161e-4dba-98e8-fb3907060604)
 
-3. Click the **Run** button in Docklight. You should start seeing messages from the NEO-M8N similar to the image shown below. Your messages may differ depending if you have a lock on satellites and location. Be sure your GPS Antenna is in line of site to the sky or very close to a window. If you're indoors testing, an [External GPS antenna](https://amzn.to/3VmEoki) should be used (to help improve connecting to satellites) which can plug into the **GNSS 12 Click** board. If you're not in line of site of the sky, it can take 5-10 minutes or even longer to start seeing useful data.
+3. Click the `Run` button in Docklight. You should start seeing messages from the NEO-M8N similar to the image shown below. Your messages may differ depending if you have a lock on satellites and location. Be sure your GPS Antenna is in line of site to the sky or very close to a window. If you're indoors testing, an [External GPS antenna](https://amzn.to/3VmEoki) should be used (to help improve connecting to satellites) which can plug into the `GNSS 12 Click` board. If you're not in line of site of the sky, it can take 5-10 minutes or even longer to start seeing useful data.
 
 This is what it can look like when the NEO-M8N starts seeing satellites.
 
@@ -121,159 +133,131 @@ This is what it may look like when first powering up the NEO-M8N
 
 
 ### Receiving UART messages from the NEO-M8N
-1. When receiving data from the NEO-M8N, for each byte received, the HAL driver will call **HAL_UART_RxCpltCallback**.
-2. We test for which UART instance caused the interrupt and call **UART_Rx_IRQ** and pass the UART instance.
-3. In **UART_Rx_IRQ**, we call **UART_AddByteToBuffer** to save the byte to the queue.
-   * When the **LF** (0x0A) is received, the queue pointer is incremented so that any new messages being received will be saved into the next queue.
-   * **UART_EnableRxInterrupt** is called to enable UART interrupt again.
-   * We also call **msg->rx.uartIRQ_Callback()**, if a callback function has been initialized. For **lpuart1**, we assigned **LED_Toggle**. So ever time we received a message we will toggle the LED status.
+1. When receiving data from the NEO-M8N, the DMA will add the data to a larger circular buffer which will be parsed in the main while loop. The HAL driver will call `HAL_UARTEx_RxEventCallback`.
+2. We test for which UART instance caused the interrupt and save the data to `uart1_msg.dma.circularBuffer`.
 
 ```c
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
-	if(huart == uart1.huart)
-	{
-		UART_Rx_IRQ(&uart1);
-	}
-	else if(huart == lpuart1.huart)
-	{
-		UART_Rx_IRQ(&lpuart1);
-	}
-}
+	int i = 0;
+	uint32_t size = 0;
 
-void UART_Rx_IRQ(UartBufferStruct *msg)
-{
-	UART_AddByteToBuffer(msg);
-	UART_EnableRxInterrupt(msg);
-	if(msg->rx.uartIRQ_Callback != NULL)
+	if(huart == uart1_msg.huart) // NEO-M8N
 	{
-		msg->rx.uartIRQ_Callback();
-	}
-}
+		size = UART_DMA_GetSize(&uart1_msg, Size);
 
-void UART_AddByteToBuffer(UartBufferStruct *msg)
-{
-	if(msg->rx.uartType == UART_ASCII)
-	{
-		msg->rx.queue[msg->rx.ptr.index_IN].data[msg->rx.bytePtr.index_IN] = msg->rx.irqByte; // save byte to current queue
-		RingBuff_Ptr_Input(&msg->rx.bytePtr, msg->rx.byteSize); // increment byte pointer
-		if(msg->rx.irqByte == '\n') // check for LF
+		for(i = 0; i < size; i++)
 		{
-			msg->rx.queue[msg->rx.ptr.index_IN].data[msg->rx.bytePtr.index_IN] = 0; // add null
-			msg->rx.queue[msg->rx.ptr.index_IN].size = msg->rx.bytePtr.index_IN; // save size
-			RingBuff_Ptr_Input(&msg->rx.ptr, msg->rx.queueSize); // increment queue index
-			RingBuff_Ptr_Reset(&msg->rx.bytePtr); // reset byte pointer
+			uart1_msg.dma.circularBuffer[uart1_msg.dma.circularPtr.index_IN] = uart1_msg.dma.dma_data[uart1_msg.dma.dmaPtr.index_IN];
+			RingBuff_Ptr_Input(&uart1_msg.dma.circularPtr, UART_DMA_CIRCULAR_SIZE);
+			RingBuff_Ptr_Input(&uart1_msg.dma.dmaPtr, UART_DMA_BUFFER_SIZE);
+		}
+	}
+	else if(huart == uart2_msg.huart) // command
+	{
+		size = UART_DMA_GetSize(&uart2_msg, Size);
+
+		for(i = 0; i < size; i++)
+		{
+			uart2_msg.dma.circularBuffer[uart2_msg.dma.circularPtr.index_IN] = uart2_msg.dma.dma_data[uart2_msg.dma.dmaPtr.index_IN];
+			RingBuff_Ptr_Input(&uart2_msg.dma.circularPtr, UART_DMA_CIRCULAR_SIZE);
+			RingBuff_Ptr_Input(&uart2_msg.dma.dmaPtr, UART_DMA_BUFFER_SIZE);
 		}
 	}
 }
 ```
 
-4. In PollingRoutine() we call **UART_Parse_1** to check for pending messages received.
+4. In PollingRoutine() we call `UART_DMA_ParseCircularBuffer` to parse the larger circular buffer which will queue each NMEA string.
+5. We call `UART1_CheckForNewMessage` which will parse the queued NMEA message.
 ```c
 void PollingRoutine(void)
 {
-	TimerCallbackCheck(&timerCallback);
+	// Poll the timer callback
+	TimerCallbackPoll(&timerCallback);
 
-	UART_Parse_1(&uart1);
+	// parse the large circular buffer
+	UART_DMA_ParseCircularBuffer(&uart1_msg);
+	UART_DMA_ParseCircularBuffer(&uart2_msg);
+
+	// check hal status
+	UART_DMA_CheckHAL_Status(&uart1_msg);
+	UART_DMA_CheckHAL_Status(&uart2_msg);
+
+	// Check for new UART messages
+	UART1_CheckForNewMessage(&uart1_msg);
+	UART2_CheckForNewMessage(&uart2_msg);
 }
 ```
 
-5. In **UART_Parse_1** we call **UART_RxMessagePending** which will check to see if there is a pending message. If so, it'll pass the address of that indexed buffer to a pointer **msgToParse**. By default, the message in the queue is passed through to the VCP (Docklight). 
-6. If you send a message through Docklight `set parse:1`, that will enable a flag to parse the received messages instead of passing the message straight through. For this example we are only parsing 3 messages, **$GNVTG, $GNGLL** and **$GNRMC**
-
+5. In `UART1_CheckForNewMessage` we call `UART_DMA_RxMsgRdy` which will check to see if there is a pending message. If so, it'll pass the address of that indexed buffer to a pointer `msgToParse`. By default, the message in the queue is passed through to the VCP (Docklight). 
 ```c
-void UART_Parse_1(UartBufferStruct *msg)
+void UART1_CheckForNewMessage(UART_DMA_Struct_t *msg)
 {
-	UartDataStruct *ptr;
-	char str[32] = {0};
+	char *ptr;
 
-	if(UART_RxMessagePending(msg))
+	if(UART_DMA_RxMsgRdy(msg))
 	{
-		ptr = msg->rx.msgToParse;
+		ptr = (char*)msg->rx.msgToParse->data;
 
-		if(ParseMode) // parse data. We're parsing 3 messages here
+		if(passthrough_flag)
 		{
-			if(strncmp((char*)ptr->data, "$GNVTG", strlen("$GNVTG")) == 0)
-			{
-				NMEA_GNVTG((char*)ptr->data);
-			}
-			else if(strncmp((char*)ptr->data, "$GNGLL", strlen("$GNGLL")) == 0)
-			{
-				NMEA_GNGLL((char*)ptr->data);
-			}
-			else if(strncmp((char*)ptr->data, "$GNRMC", strlen("$GNRMC")) == 0)
-			{
-				NMEA_GNRMC((char*)ptr->data);
-			}
-			// user can add more messages to parse
-			else // unknown command
-			{
-				sprintf(str, "%s is not in the list to parse.", strtok((char*)ptr->data, ","));
-				NotifyUser(&lpuart1, str, true);
-			}
+			UART_DMA_NotifyUser(&uart2_msg, ptr, strlen(ptr), false);
 		}
-		else // pass through messages from NEO-M8N to VCP
+
+		if(strncmp(ptr, "$GNRMC", strlen("$GNRMC")) == 0) // looking for $GNRMC message only
 		{
-			NotifyUser(&lpuart1, (char*)ptr->data, false);
+			NMEA_GNRMC_Data(ptr); // parse message
+		}
+		else
+		{
+			// ignore rest of messages
 		}
 	}
 }
 ```
 
 ### Parsing the NMEA messages
-1. This is an example of parsing the **$GNRMC** message we received. 
-2. Because there could be some parameters that don't have values, they are blank so there could be multiple sequential commas. Using **strtok** or **strtok_r** does not work correctly. 
+1. This is an example of parsing the `$GNRMC` message we received. 
+2. Because there could be some parameters that don't have values, they are blank so there could be multiple sequential commas. Using `strtok` or `strtok_r` does not work correctly. 
 3. For example, this message has several commas with no parameters in between. 
 ```
-$GNRMC,232708.00,A,3339.99087,N,11740.42183,W,0.668,,300524,,,A*72
+$GNRMC,000000.00,A,0000.00000,N,11740.42183,W,0.668,,300524,,,A*72
 ```
 
-4. So we are using a custom function **strtok_f** which will correctly parse message with sequential commas.
+4. So instead we will use a custom function `strtok_f` which will correctly parse message with sequential commas.
 
 ```c
-int NMEA_GNRMC(char *msg)
+int NMEA_GNRMC_Data(char *msg)
 {
-	char str[UART_TX_BYTE_BUFFER_SIZE] = {0};
-	char *nmea = strtok_f(msg, ',');
-	char *time = strtok_f(NULL, ',');
-	char *status = strtok_f(NULL, ',');
-	char *lat = strtok_f(NULL, ',');
-	char *ns = strtok_f(NULL, ',');
-	char *lon = strtok_f(NULL, ',');
-	char *ew = strtok_f(NULL, ',');
-	char *spd = strtok_f(NULL, ',');
-	char *cog = strtok_f(NULL, ',');
-	char *date = strtok_f(NULL, ',');
-	//char *mv = strtok_f(NULL, ','); // supported in AD 4.10 and later
-	char *mvew = strtok_f(NULL, ',');
-	char *posMode = strtok_f(NULL, ',');
-	char *navStatus = strtok_f(NULL, '*');
+	if(NMEA_CalculateChecksum(msg))
+	{
+		sprintf(NMEA_GNRMC_String, msg);
 
-	sprintf(str, "%s = time: %s, status: %s, lat: %s, ns: %s, lon: %s, ew: %s, spd: %s, cog: %s, date: %s, mvew: %s, posMode: %s, navStatus: %s",
-						nmea, time, status, lat, ns, lon, ew, spd, cog, date, mvew, posMode, navStatus);
-
-	NotifyUser(&lpuart1, str, true);
+		sprintf(gnrmc_data.nmea, "%s", strtok_f(msg, ','));
+		sprintf(gnrmc_data.time, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.status, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.lat, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.ns, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.lon, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.ew, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.spd, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.cog, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.date, "%s", strtok_f(NULL, ','));
+#ifdef AD_4_10
+		sprintf(gnrmc_data.mv, "%s", strtok_f(NULL, ','));
+#endif
+		sprintf(gnrmc_data.mvew, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.posMode, "%s", strtok_f(NULL, ','));
+		sprintf(gnrmc_data.navStatus, "%s", strtok_f(NULL, ','));
+	}
 
 	return 0;
 }
 ```
 
-5. Once we parse the message we print each parameter using friendly names which will look something like this when printed in a console
-
-```
-$GNRMC = time: 233152.00, status: A, lat: 1020.98809, ns: N, lon: 21123.42759, ew: W, spd: 0.044, cog: , date: 300524, mvew: , posMode: , navStatus: A
-``` 
-
-## Using the included Docklight file **STM32_GNSS_12_Click.ptp**
-1. Start Docklight and open the **STM32_GNSS_12_Click.ptp** file.
-2. Set Docklight UART parameters for **115200, None, 8, 1**
-3. Sending the command **set parse:1** will start parsing the raw data. 
-4. While parsing, sending the command **set google:1** will output map coordinates. You can copy and paste the coordinates into Google maps which will show the GPS location of the **NEO-M8N** on the map.
-
-
-You'll see some text similar to this shown below. Copy the coordinates, not including the CR/LF into Google Maps search. Depending on your location, the numbers will be different. You would copy this text to Google Maps search
-> 0.-14265 N 0.15090 W <CR><LF>
-
-
+## Using the included Docklight file `STM32_GNSS_12_Click.ptp`
+1. Start Docklight and open the `STM32_GNSS_12_Click.ptp` file.
+2. Set Docklight UART parameters for `115200, None, 8, 1`
+3. Sending the command `help` will show a list of commands available. 
 
 
